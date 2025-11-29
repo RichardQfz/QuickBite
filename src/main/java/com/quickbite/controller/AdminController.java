@@ -1,12 +1,18 @@
 package com.quickbite.controller;
 
+import com.quickbite.dto.ApiResponse;
 import com.quickbite.dto.OrderResponse;
 import com.quickbite.dto.OrderStatsResponse;
+import com.quickbite.dto.PageResponse;
 import com.quickbite.model.Order;
 import com.quickbite.model.OrderStatus;
 import com.quickbite.service.OrderService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,48 +36,56 @@ public class AdminController {
     private OrderService orderService;
 
     /**
-     * 查询所有订单（支持筛选）
+     * 查询所有订单（支持筛选和分页）
      * GET /admin/orders
      *
      * 可选参数：
      * - status: 按状态筛选（例如：?status=PENDING）
      * - startDate: 开始时间（ISO格式，例如：?startDate=2024-01-01T00:00:00Z）
      * - endDate: 结束时间（ISO格式，例如：?endDate=2024-12-31T23:59:59Z）
+     * - page: 页码（从0开始，默认0）
+     * - size: 每页数量（默认20）
      *
      * 示例：
-     * - GET /admin/orders （查询所有订单）
-     * - GET /admin/orders?status=COMPLETED （查询已完成订单）
+     * - GET /admin/orders （查询所有订单，第1页，20条）
+     * - GET /admin/orders?status=COMPLETED&page=0&size=10 （查询已完成订单，第1页，10条）
      * - GET /admin/orders?startDate=2024-01-01T00:00:00Z&endDate=2024-12-31T23:59:59Z （查询今年订单）
      */
     @GetMapping("/orders")
-    public ResponseEntity<List<OrderResponse>> getAllOrders(
+    public ResponseEntity<ApiResponse<PageResponse<OrderResponse>>> getAllOrders(
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endDate) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
 
-        List<Order> orders;
+        // 创建分页对象，按创建时间倒序排列（最新的订单在前面）
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        Page<Order> orderPage;
 
         // 根据不同的参数组合调用不同的查询方法
         if (status != null && startDate != null && endDate != null) {
             // 按状态和时间范围查询
-            orders = orderService.getOrdersByStatusAndDateRange(status, startDate, endDate);
+            orderPage = orderService.getOrdersByStatusAndDateRange(status, startDate, endDate, pageable);
         } else if (status != null) {
             // 仅按状态查询
-            orders = orderService.getOrdersByStatus(status);
+            orderPage = orderService.getOrdersByStatus(status, pageable);
         } else if (startDate != null && endDate != null) {
             // 仅按时间范围查询
-            orders = orderService.getOrdersByDateRange(startDate, endDate);
+            orderPage = orderService.getOrdersByDateRange(startDate, endDate, pageable);
         } else {
             // 查询所有订单
-            orders = orderService.getAllOrders();
+            orderPage = orderService.getAllOrders(pageable);
         }
 
-        // 转换为 DTO 列表
-        List<OrderResponse> responses = orders.stream()
-                .map(OrderResponse::from)
-                .collect(Collectors.toList());
+        // 将 Page<Order> 转换为 Page<OrderResponse>
+        Page<OrderResponse> responsePage = orderPage.map(OrderResponse::from);
 
-        return ResponseEntity.ok(responses);
+        // 转换为 PageResponse 并包装在 ApiResponse 中
+        PageResponse<OrderResponse> pageResponse = PageResponse.from(responsePage);
+
+        return ResponseEntity.ok(ApiResponse.success(pageResponse));
     }
 
     /**
@@ -79,14 +93,14 @@ public class AdminController {
      * PATCH /admin/orders/{id}/cancel
      */
     @PatchMapping("/orders/{id}/cancel")
-    public ResponseEntity<OrderResponse> cancelOrder(@PathVariable String id) {
+    public ResponseEntity<ApiResponse<OrderResponse>> cancelOrder(@PathVariable String id) {
         // 调用 Service 取消订单
         Order cancelledOrder = orderService.cancelOrder(id);
 
         // 转换为 DTO 返回
         OrderResponse response = OrderResponse.from(cancelledOrder);
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response, "订单取消成功"));
     }
 
     /**
@@ -100,10 +114,10 @@ public class AdminController {
      * - 热门菜品排行
      */
     @GetMapping("/stats")
-    public ResponseEntity<OrderStatsResponse> getOrderStats() {
+    public ResponseEntity<ApiResponse<OrderStatsResponse>> getOrderStats() {
         // 调用 Service 获取统计数据
         OrderStatsResponse stats = orderService.getOrderStats();
 
-        return ResponseEntity.ok(stats);
+        return ResponseEntity.ok(ApiResponse.success(stats));
     }
 }

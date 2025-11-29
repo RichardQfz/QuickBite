@@ -1,13 +1,10 @@
 package com.quickbite.exception;
 
+import com.quickbite.dto.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * 全局异常处理器
@@ -28,14 +25,10 @@ public class GlobalExceptionHandler {
      * 返回400 Bad Request
      */
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> handleIllegalArgumentException(IllegalArgumentException ex) {
-        Map<String, Object> error = new HashMap<>();
-        error.put("error", "参数错误");
-        error.put("message", ex.getMessage());
-        error.put("status", HttpStatus.BAD_REQUEST.value());
-        error.put("timestamp", Instant.now().toString());
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    public ResponseEntity<ApiResponse<Void>> handleIllegalArgumentException(IllegalArgumentException ex) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(ex.getMessage()));
     }
 
     /**
@@ -46,14 +39,10 @@ public class GlobalExceptionHandler {
      * 返回 400 Bad Request
      */
     @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<Map<String, Object>> handleIllegalStateException(IllegalStateException ex) {
-        Map<String, Object> error = new HashMap<>();
-        error.put("error", "操作失败");
-        error.put("message", ex.getMessage());
-        error.put("status", HttpStatus.BAD_REQUEST.value());
-        error.put("timestamp", Instant.now().toString());
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    public ResponseEntity<ApiResponse<Void>> handleIllegalStateException(IllegalStateException ex) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(ex.getMessage()));
     }
 
     /**
@@ -61,16 +50,12 @@ public class GlobalExceptionHandler {
      * 返回 500 Internal Server Error
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGeneralException(Exception ex) {
-        Map<String, Object> error = new HashMap<>();
-        error.put("error", "服务器内部错误");
-        error.put("message", "请联系管理员");
-        error.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        error.put("timestamp", Instant.now().toString());
-
+    public ResponseEntity<ApiResponse<Void>> handleGeneralException(Exception ex) {
         // 打印完整的异常堆栈，方便调试
         ex.printStackTrace();
 
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.error("服务器内部错误，请联系管理员"));
     }
 }

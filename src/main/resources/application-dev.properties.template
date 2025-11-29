@@ -1,0 +1,23 @@
+# 本地开发环境配置模板
+# 复制此文件为 application-dev.properties 并填入你的实际配置
+
+# MongoDB 连接字符串
+# 选项1: 使用 MongoDB Atlas
+spring.mongodb.uri=mongodb+srv://YOUR_USERNAME:YOUR_PASSWORD@YOUR_CLUSTER.mongodb.net/quickbite?retryWrites=true&w=majority
+
+# 选项2: 使用本地 MongoDB
+# spring.mongodb.uri=mongodb://localhost:27017/quickbite
+
+# 服务器端口
+server.port=8080
+
+# 编码配置
+spring.servlet.encoding.charset=UTF-8
+spring.servlet.encoding.force-response=true
+
+# JSON 格式化
+spring.jackson.serialization.indent-output=true
+spring.jackson.default-property-inclusion=non_null
+
+# MongoDB 日志级别
+logging.level.org.springframework.data.mongodb.core=DEBUG

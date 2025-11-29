@@ -1,5 +1,6 @@
 package com.quickbite.controller;
 
+import com.quickbite.dto.ApiResponse;
 import com.quickbite.dto.CreateOrderRequest;
 import com.quickbite.dto.OrderResponse;
 import com.quickbite.model.Order;
@@ -39,7 +40,7 @@ public class OrderController {
      * }
      */
     @PostMapping
-    public ResponseEntity<OrderResponse> createOrder(@RequestBody CreateOrderRequest request) {
+    public ResponseEntity<ApiResponse<OrderResponse>> createOrder(@RequestBody CreateOrderRequest request) {
         // 将 CreateOrderRequest 转换为 Service 需要的格式
         List<OrderService.OrderItemRequest> serviceItems = new ArrayList<>();
         for(CreateOrderRequest.OrderItemDto dto : request.getItems()) {
@@ -55,8 +56,10 @@ public class OrderController {
         // 转换为 DTO 返回
         OrderResponse response = OrderResponse.from(order);
 
-        // 返回 201 Created 状态码
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        // 返回 201 Created 状态码 + 统一响应格式
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(response, "订单创建成功"));
     }
 
     /**
@@ -64,9 +67,9 @@ public class OrderController {
      * GET /orders/{id}
      */
     @GetMapping("/{id}")
-    public ResponseEntity<OrderResponse> getOrder(@PathVariable String id) {
+    public ResponseEntity<ApiResponse<OrderResponse>> getOrder(@PathVariable String id) {
         Order order = orderService.getOrderById(id);
         OrderResponse response = OrderResponse.from(order);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

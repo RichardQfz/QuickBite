@@ -1,5 +1,6 @@
 package com.quickbite.controller;
 
+import com.quickbite.dto.ApiResponse;
 import com.quickbite.dto.OrderResponse;
 import com.quickbite.dto.UpdateOrderStatusRequest;
 import com.quickbite.model.Order;
@@ -33,14 +34,14 @@ public class KitchenController {
      * 返回所有 PENDING 和 PREPARING 状态的订单，按创建时间倒序排列
      */
     @GetMapping("/orders")
-    public ResponseEntity<List<OrderResponse>> getPendingOrders() {
+    public ResponseEntity<ApiResponse<List<OrderResponse>>> getPendingOrders() {
         // 调用 Service 查询 PENDING 和 PREPARING 状态的订单
         List<Order> orders = orderService.getOrdersByStatuses(Arrays.asList(OrderStatus.PENDING, OrderStatus.PREPARING));
 
         // 转换为 DTO 列表
         List<OrderResponse> responses = orders.stream().map(OrderResponse::from).collect(Collectors.toList());
 
-        return ResponseEntity.ok(responses);
+        return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
     /**
@@ -52,13 +53,13 @@ public class KitchenController {
      * }
      */
     @PatchMapping("/orders/{id}/status")
-    public ResponseEntity<OrderResponse> updateOrderStatus(@PathVariable String id, @RequestBody UpdateOrderStatusRequest request) {
+    public ResponseEntity<ApiResponse<OrderResponse>> updateOrderStatus(@PathVariable String id, @RequestBody UpdateOrderStatusRequest request) {
         // 调用 Service 更新订单状态（注意：使用 getNewStatus()）
         Order updatedOrder = orderService.updateOrderStatus(id, request.getNewStatus());
 
         // 转换为 DTO 返回
         OrderResponse response = OrderResponse.from(updatedOrder);
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response, "订单状态更新成功"));
     }
 }

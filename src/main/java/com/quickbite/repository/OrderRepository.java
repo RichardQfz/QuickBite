@@ -2,6 +2,8 @@ package com.quickbite.repository;
 
 import com.quickbite.model.Order;
 import com.quickbite.model.OrderStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
@@ -60,4 +62,30 @@ public interface OrderRepository extends MongoRepository<Order, String>{
      * 用途：后台管理查看所有订单
      */
     List<Order> findAllByOrderByCreatedAtDesc();
+
+    // ===== 分页查询方法（用于 Admin 后台系统） =====
+
+    /**
+     * 根据状态查询订单，并按创建时间倒序排序（分页）
+     * 用途：老板后台分页查看特定状态的订单
+     */
+    Page<Order> findByStatusOrderByCreatedAtDesc(OrderStatus status, Pageable pageable);
+
+    /**
+     * 查询某个时间段的订单（分页）
+     * 用途：老板后台分页查看特定时间段的订单
+     */
+    Page<Order> findByCreatedAtBetween(Instant start, Instant end, Pageable pageable);
+
+    /**
+     * 查询某个时间段内某个状态的订单（分页）
+     * 用途：老板后台分页查看特定时间段和状态的订单
+     */
+    Page<Order> findByStatusAndCreatedAtBetween(OrderStatus status, Instant start, Instant end, Pageable pageable);
+
+    /**
+     * 按创建时间倒序查询所有订单（分页）
+     * 用途：老板后台分页查看所有订单
+     */
+    Page<Order> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

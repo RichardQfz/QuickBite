@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - QuickBite</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+            background: #f5f5f5;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            text-decoration: none;
+            font-size: 1.5em;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #dc3545;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .card-title {
+            font-size: 1.5em;
+            color: #333;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #c82333;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: #000;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-small {
+            padding: 5px 12px;
+            font-size: 0.9em;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #f8f9fa;
+            font-weight: bold;
+            color: #333;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .pagination button {
+            padding: 8px 15px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .pagination button.active {
+            background: #dc3545;
+            color: white;
+            border-color: #dc3545;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .modal-content {
+            background: white;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 30px;
+            border-radius: 15px;
+        }
+
+        .modal h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+
+        .form-group input[type="checkbox"] {
+            width: auto;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn-group .btn {
+            flex: 1;
+        }
+
+        .filters {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .filters select,
+        .filters input {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .badge-danger {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="index.html" class="back-btn">←</a>
+        <h1>⚙️ 管理后台</h1>
+        <p>Admin Management System</p>
+    </div>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('dashboard')">📊 数据统计</button>
+            <button class="tab" onclick="switchTab('menu')">🍽️ 菜单管理</button>
+            <button class="tab" onclick="switchTab('orders')">📦 订单管理</button>
+        </div>
+
+        <!-- 数据统计 -->
+        <div id="dashboard" class="tab-content active">
+            <div class="stats-grid" id="statsGrid">
+                <div class="loading">正在加载统计数据...</div>
+            </div>
+        </div>
+
+        <!-- 菜单管理 -->
+        <div id="menu" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">菜单管理</h2>
+                    <button class="btn btn-primary" onclick="showAddMenuItem()">+ 添加菜品</button>
+                </div>
+                <div id="menuTable" class="loading">正在加载菜单...</div>
+            </div>
+        </div>
+
+        <!-- 订单管理 -->
+        <div id="orders" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">订单管理</h2>
+                </div>
+                <div class="filters">
+                    <select id="statusFilter" onchange="loadOrders()">
+                        <option value="">全部状态</option>
+                        <option value="PENDING">待处理</option>
+                        <option value="PREPARING">制作中</option>
+                        <option value="COMPLETED">已完成</option>
+                        <option value="CANCELLED">已取消</option>
+                    </select>
+                    <button class="btn btn-primary btn-small" onclick="loadOrders()">刷新</button>
+                </div>
+                <div id="ordersTable" class="loading">正在加载订单...</div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加/编辑菜品弹窗 -->
+    <div id="menuItemModal" class="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle">添加菜品</h2>
+            <form id="menuItemForm">
+                <div class="form-group">
+                    <label>菜品名称（中文）*</label>
+                    <input type="text" id="itemName" required>
+                </div>
+                <div class="form-group">
+                    <label>菜品名称（英文）</label>
+                    <input type="text" id="itemNameEn">
+                </div>
+                <div class="form-group">
+                    <label>描述（中文）</label>
+                    <textarea id="itemDescription" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>描述（英文）</label>
+                    <textarea id="itemDescriptionEn" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>分类（中文）*</label>
+                    <input type="text" id="itemCategory" required>
+                </div>
+                <div class="form-group">
+                    <label>分类（英文）</label>
+                    <input type="text" id="itemCategoryEn">
+                </div>
+                <div class="form-group">
+                    <label>价格 ($)*</label>
+                    <input type="number" id="itemPrice" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>图片URL</label>
+                    <input type="text" id="itemImageUrl">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="itemAvailable" checked>
+                        上架销售
+                    </label>
+                </div>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-secondary" onclick="closeMenuItemModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        let currentTab = 'dashboard';
+        let currentPage = 0;
+        let editingItemId = null;
+        let stompClient = null;
+
+        // 切换标签页
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+            currentTab = tabName;
+
+            // 加载对应数据
+            if (tabName === 'dashboard') loadStats();
+            if (tabName === 'menu') loadMenu();
+            if (tabName === 'orders') loadOrders();
+        }
+
+        // 连接 WebSocket
+        function connectWebSocket() {
+            const socket = new SockJS(`${API_BASE}/ws`);
+            stompClient = Stomp.over(socket);
+
+            stompClient.connect({}, function(frame) {
+                console.log('WebSocket 连接成功');
+
+                // 订阅订单状态更新
+                stompClient.subscribe('/topic/orders/status', function(message) {
+                    const notification = JSON.parse(message.body);
+                    console.log('收到订单更新:', notification);
+                    if (currentTab === 'orders') {
+                        loadOrders();
+                    }
+                    if (currentTab === 'dashboard') {
+                        loadStats();
+                    }
+                });
+
+                // 订阅新订单
+                stompClient.subscribe('/topic/kitchen/orders', function(message) {
+                    if (currentTab === 'dashboard') {
+                        loadStats();
+                    }
+                });
+            });
+        }
+
+        // 加载统计数据
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/admin/stats`);
+                const data = await response.json();
+
+                if (data.success) {
+                    renderStats(data.data);
+                }
+            } catch (error) {
+                console.error('加载统计数据错误:', error);
+            }
+        }
+
+        // 渲染统计数据
+        function renderStats(stats) {
+            const html = `
+                <div class="stat-card">
+                    <div class="stat-value">${stats.todayOrderCount}</div>
+                    <div class="stat-label">今日订单</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">$${stats.todayTotalRevenue.toFixed(2)}</div>
+                    <div class="stat-label">今日营业额</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.orderCountByStatus.PENDING || 0}</div>
+                    <div class="stat-label">待处理</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.orderCountByStatus.PREPARING || 0}</div>
+                    <div class="stat-label">制作中</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.orderCountByStatus.COMPLETED || 0}</div>
+                    <div class="stat-label">已完成</div>
+                </div>
+            `;
+
+            document.getElementById('statsGrid').innerHTML = html;
+        }
+
+        // 加载菜单
+        async function loadMenu() {
+            try {
+                const response = await fetch(`${API_BASE}/admin/menu`);
+                const data = await response.json();
+
+                if (data.success) {
+                    renderMenu(data.data);
+                }
+            } catch (error) {
+                console.error('加载菜单错误:', error);
+            }
+        }
+
+        // 渲染菜单
+        function renderMenu(items) {
+            const html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>菜品名称</th>
+                            <th>English Name</th>
+                            <th>分类</th>
+                            <th>价格</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${items.map(item => `
+                            <tr>
+                                <td>${item.name}</td>
+                                <td>${item.nameEn || '-'}</td>
+                                <td>${item.category}</td>
+                                <td>$${item.price.toFixed(2)}</td>
+                                <td>
+                                    <span class="badge ${item.available ? 'badge-success' : 'badge-danger'}">
+                                        ${item.available ? '在售' : '下架'}
+                                    </span>
+                                </td>
+                                <td>
+                                    <button class="btn btn-small btn-warning" onclick="editMenuItem('${item.id}')">编辑</button>
+                                    <button class="btn btn-small ${item.available ? 'btn-danger' : 'btn-success'}"
+                                            onclick="toggleAvailable('${item.id}', ${!item.available})">
+                                        ${item.available ? '下架' : '上架'}
+                                    </button>
+                                    <button class="btn btn-small btn-danger" onclick="deleteMenuItem('${item.id}')">删除</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            document.getElementById('menuTable').innerHTML = html;
+        }
+
+        // 加载订单
+        async function loadOrders() {
+            const status = document.getElementById('statusFilter').value;
+            const url = `${API_BASE}/admin/orders?page=${currentPage}&size=10${status ? '&status=' + status : ''}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.success) {
+                    renderOrders(data.data);
+                }
+            } catch (error) {
+                console.error('加载订单错误:', error);
+            }
+        }
+
+        // 渲染订单
+        function renderOrders(pageData) {
+            const html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>订单号</th>
+                            <th>桌号</th>
+                            <th>菜品数量</th>
+                            <th>总价</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${pageData.content.map(order => `
+                            <tr>
+                                <td>#${order.id.substring(0, 8)}</td>
+                                <td>${order.tableNumber}</td>
+                                <td>${order.itemCount}</td>
+                                <td>$${order.totalPrice.toFixed(2)}</td>
+                                <td>${getStatusBadge(order.status)}</td>
+                                <td>${new Date(order.createdAt).toLocaleString('zh-CN')}</td>
+                                <td>
+                                    ${order.status === 'PENDING' ?
+                                        `<button class="btn btn-small btn-danger" onclick="cancelOrder('${order.id}')">取消</button>` :
+                                        '-'}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            document.getElementById('ordersTable').innerHTML = html;
+            renderPagination(pageData);
+        }
+
+        // 渲染分页
+        function renderPagination(pageData) {
+            let html = '';
+
+            if (pageData.hasPrevious) {
+                html += `<button onclick="changePage(${pageData.currentPage - 1})">上一页</button>`;
+            }
+
+            for (let i = 0; i < pageData.totalPages; i++) {
+                html += `<button class="${i === pageData.currentPage ? 'active' : ''}"
+                                onclick="changePage(${i})">${i + 1}</button>`;
+            }
+
+            if (pageData.hasNext) {
+                html += `<button onclick="changePage(${pageData.currentPage + 1})">下一页</button>`;
+            }
+
+            document.getElementById('pagination').innerHTML = html;
+        }
+
+        // 切换页码
+        function changePage(page) {
+            currentPage = page;
+            loadOrders();
+        }
+
+        // 显示添加菜品弹窗
+        function showAddMenuItem() {
+            editingItemId = null;
+            document.getElementById('modalTitle').textContent = '添加菜品';
+            document.getElementById('menuItemForm').reset();
+            document.getElementById('menuItemModal').style.display = 'block';
+        }
+
+        // 编辑菜品
+        async function editMenuItem(id) {
+            editingItemId = id;
+            document.getElementById('modalTitle').textContent = '编辑菜品';
+
+            // 获取菜品详情（从已加载的菜单中获取）
+            const response = await fetch(`${API_BASE}/admin/menu`);
+            const data = await response.json();
+            const item = data.data.find(i => i.id === id);
+
+            if (item) {
+                document.getElementById('itemName').value = item.name;
+                document.getElementById('itemNameEn').value = item.nameEn || '';
+                document.getElementById('itemDescription').value = item.description || '';
+                document.getElementById('itemDescriptionEn').value = item.descriptionEn || '';
+                document.getElementById('itemCategory').value = item.category;
+                document.getElementById('itemCategoryEn').value = item.categoryEn || '';
+                document.getElementById('itemPrice').value = item.price;
+                document.getElementById('itemImageUrl').value = item.imageUrl || '';
+                document.getElementById('itemAvailable').checked = item.available;
+
+                document.getElementById('menuItemModal').style.display = 'block';
+            }
+        }
+
+        // 关闭弹窗
+        function closeMenuItemModal() {
+            document.getElementById('menuItemModal').style.display = 'none';
+            editingItemId = null;
+        }
+
+        // 保存菜品
+        document.getElementById('menuItemForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const itemData = {
+                name: document.getElementById('itemName').value,
+                nameEn: document.getElementById('itemNameEn').value || null,
+                description: document.getElementById('itemDescription').value || null,
+                descriptionEn: document.getElementById('itemDescriptionEn').value || null,
+                category: document.getElementById('itemCategory').value,
+                categoryEn: document.getElementById('itemCategoryEn').value || null,
+                price: parseFloat(document.getElementById('itemPrice').value),
+                imageUrl: document.getElementById('itemImageUrl').value || null
+            };
+
+            try {
+                const url = editingItemId ? `${API_BASE}/admin/menu/${editingItemId}` : `${API_BASE}/admin/menu`;
+                const method = editingItemId ? 'PUT' : 'POST';
+
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(itemData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('✅ 保存成功！');
+                    closeMenuItemModal();
+                    loadMenu();
+                } else {
+                    alert('❌ 保存失败: ' + data.message);
+                }
+            } catch (error) {
+                console.error('保存菜品错误:', error);
+                alert('❌ 保存失败');
+            }
+        });
+
+        // 上下架菜品
+        async function toggleAvailable(id, available) {
+            try {
+                const response = await fetch(`${API_BASE}/admin/menu/${id}/available?available=${available}`, {
+                    method: 'PATCH'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    loadMenu();
+                } else {
+                    alert('❌ 操作失败: ' + data.message);
+                }
+            } catch (error) {
+                console.error('上下架错误:', error);
+            }
+        }
+
+        // 删除菜品
+        async function deleteMenuItem(id) {
+            if (!confirm('确定要删除这个菜品吗？')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/admin/menu/${id}`, {
+                    method: 'DELETE'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('✅ 删除成功！');
+                    loadMenu();
+                } else {
+                    alert('❌ 删除失败: ' + data.message);
+                }
+            } catch (error) {
+                console.error('删除菜品错误:', error);
+            }
+        }
+
+        // 取消订单
+        async function cancelOrder(id) {
+            if (!confirm('确定要取消这个订单吗？')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/admin/orders/${id}/cancel`, {
+                    method: 'PATCH'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('✅ 订单已取消！');
+                    loadOrders();
+                } else {
+                    alert('❌ 取消失败: ' + data.message);
+                }
+            } catch (error) {
+                console.error('取消订单错误:', error);
+            }
+        }
+
+        // 状态徽章
+        function getStatusBadge(status) {
+            const statusMap = {
+                'PENDING': { text: '待处理', class: 'warning' },
+                'PREPARING': { text: '制作中', class: 'primary' },
+                'COMPLETED': { text: '已完成', class: 'success' },
+                'CANCELLED': { text: '已取消', class: 'danger' }
+            };
+            const s = statusMap[status] || { text: status, class: 'secondary' };
+            return `<span class="badge badge-${s.class}">${s.text}</span>`;
+        }
+
+        // 初始化
+        loadStats();
+        connectWebSocket();
+    </script>
+</body>
+</html>

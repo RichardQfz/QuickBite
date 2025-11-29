@@ -1,14 +1,19 @@
 package com.quickbite.service;
 
+import com.quickbite.dto.OrderNotification;
+import com.quickbite.dto.OrderResponse;
+import com.quickbite.dto.OrderStatsResponse;
+import com.quickbite.dto.OrderStatusNotification;
 import com.quickbite.model.MenuItem;
 import com.quickbite.model.Order;
 import com.quickbite.model.OrderItem;
 import com.quickbite.model.OrderStatus;
 import com.quickbite.repository.MenuItemRepository;
 import com.quickbite.repository.OrderRepository;
-import com.quickbite.dto.OrderStatsResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -36,6 +41,9 @@ public class OrderService {
 
     @Autowired
     private MenuItemRepository menuItemRepository;
+
+    @Autowired
+    private WebSocketNotificationService webSocketNotificationService;
 
     /**
      * 创建订单（核心业务逻辑）
@@ -83,7 +91,14 @@ public class OrderService {
         order.setNotes(notes);
 
         // 第四步：保存数据到数据库
-        return orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        // 第五步：发送 WebSocket 通知给所有厨房客户端
+        OrderResponse orderResponse = OrderResponse.from(savedOrder);
+        OrderNotification notification = OrderNotification.newOrder(orderResponse);
+        webSocketNotificationService.notifyNewOrder(notification);
+
+        return savedOrder;
     }
 
     /**
@@ -138,6 +153,50 @@ public class OrderService {
      */
     public List<Order> getAllOrders() {
         return orderRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    // ===== 分页查询方法（用于 Admin 后台系统） =====
+
+    /**
+     * 根据状态查询订单（分页）
+     * @param status 订单状态
+     * @param pageable 分页参数
+     * @return 分页订单数据
+     */
+    public Page<Order> getOrdersByStatus(OrderStatus status, Pageable pageable) {
+        return orderRepository.findByStatusOrderByCreatedAtDesc(status, pageable);
+    }
+
+    /**
+     * 根据时间范围查询订单（分页）
+     * @param startDate 开始时间
+     * @param endDate 结束时间
+     * @param pageable 分页参数
+     * @return 分页订单数据
+     */
+    public Page<Order> getOrdersByDateRange(Instant startDate, Instant endDate, Pageable pageable) {
+        return orderRepository.findByCreatedAtBetween(startDate, endDate, pageable);
+    }
+
+    /**
+     * 根据状态和时间范围查询订单（分页）
+     * @param status 订单状态
+     * @param startDate 开始时间
+     * @param endDate 结束时间
+     * @param pageable 分页参数
+     * @return 分页订单数据
+     */
+    public Page<Order> getOrdersByStatusAndDateRange(OrderStatus status, Instant startDate, Instant endDate, Pageable pageable) {
+        return orderRepository.findByStatusAndCreatedAtBetween(status, startDate, endDate, pageable);
+    }
+
+    /**
+     * 查询所有订单（分页，按创建时间倒序）
+     * @param pageable 分页参数
+     * @return 分页订单数据
+     */
+    public Page<Order> getAllOrders(Pageable pageable) {
+        return orderRepository.findAllByOrderByCreatedAtDesc(pageable);
     }
 
     /**
@@ -198,9 +257,12 @@ public class OrderService {
         // 查询订单
         Order order = getOrderById(id);
 
+        // 保存旧状态
+        OrderStatus oldStatus = order.getStatus();
+
         // 检查状态是否允许取消
-        if(order.getStatus() != OrderStatus.PENDING){
-            throw new IllegalArgumentException("订单状态为：" + order.getStatus() + "，无法取消（只有 PENDING 状态可以取消）");
+        if(oldStatus != OrderStatus.PENDING){
+            throw new IllegalArgumentException("订单状态为：" + oldStatus + "，无法取消（只有 PENDING 状态可以取消）");
         }
 
         // 修改状态为 CANCELLED
@@ -208,7 +270,14 @@ public class OrderService {
         order.setUpdatedAt(Instant.now());
 
         // 保存
-        return orderRepository.save(order);
+        Order cancelledOrder = orderRepository.save(order);
+
+        // 发送 WebSocket 通知给所有客户端
+        OrderResponse orderResponse = OrderResponse.from(cancelledOrder);
+        OrderStatusNotification notification = OrderStatusNotification.create(id, oldStatus, OrderStatus.CANCELLED, orderResponse);
+        webSocketNotificationService.notifyOrderStatusUpdate(notification);
+
+        return cancelledOrder;
     }
 
     /**
@@ -220,15 +289,25 @@ public class OrderService {
         // 查询订单
         Order order = getOrderById(id);
 
+        // 保存旧状态
+        OrderStatus oldStatus = order.getStatus();
+
         // 验证状态流转是否合法
-        validateStatusTransition(order.getStatus(), newStatus);
+        validateStatusTransition(oldStatus, newStatus);
 
         // 更新状态
         order.setStatus(newStatus);
         order.setUpdatedAt(Instant.now());
 
         // 保存
-        return orderRepository.save(order);
+        Order updatedOrder = orderRepository.save(order);
+
+        // 发送 WebSocket 通知给所有客户端
+        OrderResponse orderResponse = OrderResponse.from(updatedOrder);
+        OrderStatusNotification notification = OrderStatusNotification.create(id, oldStatus, newStatus, orderResponse);
+        webSocketNotificationService.notifyOrderStatusUpdate(notification);
+
+        return updatedOrder;
     }
 
     /**

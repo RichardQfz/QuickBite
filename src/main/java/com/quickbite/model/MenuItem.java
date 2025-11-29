@@ -14,10 +14,21 @@ public class MenuItem {
     @Id // 标记这是主键（MongoDB 会自动生成唯一 ID
     private String id;
 
-    private String name;
-    private String description;
+    // 中文信息
+    private String name;              // 菜品名称（中文）
+    private String description;       // 描述（中文）
+    private String category;          // 食物分类（中文），如："主食"，"饮料"
+
+    // 英文信息（澳洲市场需要双语）
+    private String nameEn;            // 菜品名称（英文）如："Kung Pao Chicken"
+    private String descriptionEn;     // 描述（英文）
+    private String categoryEn;        // 食物分类（英文）如："Main Course"
+
+    // 价格和状态
     private double price;
     private boolean available;
-    private String category; // 食物分类， 如：“主食”，“饮料”，ect
-    private String imageUrl; // 菜品图片链接
+
+    // 图片（多尺寸优化）
+    private String imageUrl;          // 高清图片链接（用于详情页，iPad显示）
+    private String thumbnailUrl;      // 缩略图链接（用于列表页，手机浏览器节省流量）
 }
